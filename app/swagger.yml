@@ -1,0 +1,258 @@
+# swagger: allows to use openAPI and creates UI for testing
+# swagger.yml: holds all configuration for the server API
+# needs to be linked to flask by modifying app.py
+# validates input parameters and output responses
+# defines URL endpoints
+# automatic documentation created by conexion from swagger file under
+# http://localhost:8000/api/ui/
+# lets you test API endpoints from the browser directly
+
+# auth.py endpoints:
+# POST /login
+
+# profiles.py endpoints:
+# GET /profiles
+# GET /profiles/{email}
+# POST /profiles
+# PUT /profiles/{email}
+# DELETE /profiles/{email}
+
+# activities.py endpoints:
+# GET /activities
+
+# favourites.py endpoints:
+# insert activity into user's favouriteactivity
+# delete activity from user's favouriteactivity
+# POST /profiles/{email}/activities
+# DELETE /profiles/{email}/activities
+
+openapi: 3.0.0
+info:
+  title: "RP Flask REST API"
+  description: "An API for the AllTrails User Profile Microservice" # description of the API
+  version: "1.0.0"
+
+servers:
+  - url: "/api" # all API endpoints will be accessible starting with /api e.g. localhost:8000/api/...
+
+# components are reusable elements that can be referenced throughout the API
+components:
+  schemas:
+  # activity
+    Activity:
+      type: object
+      required:
+        - activity_id
+      properties:
+        activity_id:
+          type: integer
+
+  # profile
+    Profile:
+      type: object
+      properties:
+        email:
+          type: string
+        username:
+          type: string
+        about_me:
+          type: string
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        dob:
+          type: string
+          format: date
+          nullable: true
+        language:
+          type: string
+          nullable: true
+        password:
+          type: string
+
+    # create profile using username only (after external auth)
+    CreateProfile:
+      type: object
+      required:
+        - username
+      properties:
+        username:
+          type: string
+    
+  # parameters so swagger can understand {email} in the URL path to identify a specific profile
+  parameters:
+    email:
+      name: "email"
+      in: path
+      required: true
+      description: "Email address of the profile"
+      schema:
+        type: "string"
+
+# definition of API endpoints: URL + HTTP method
+paths:
+  # log in with email + password
+  # authenticated via external api
+  # issue JWT token for further authorisation within the app
+  /login:
+    post:
+      operationId: routes.auth.login
+      tags:
+        - Authentication
+      summary: "Login and receive JWT"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        "200":
+          description: "JWT issued"
+        "401":
+          description: "Invalid credentials"
+
+  # activities endpoint
+  /activities:
+    # read all existing activities
+    get:
+      operationId: "routes.activities.read_all"
+      tags:
+        - "Activities"
+      summary: "Get all activities"
+      responses:
+        "200":
+          description: "Successfully read activities"
+
+  # profiles endpoints
+  /profiles:
+    # read all existing profiles
+    get:
+      operationId: "routes.profiles.read_all"
+      tags:
+        - "Profiles"
+      summary: "Get all profiles (admin only)"
+      responses:
+        "200":
+          description: "Successfully read profiles"
+  # create a new profile
+    post:
+      operationId: "routes.profiles.create"
+      tags:
+        - "Profiles"
+      summary: "Create a profile"
+      requestBody:
+        description: "Profile to create"
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProfile"
+      responses:
+        "201":
+          description: "Profile created"
+
+  # specific profile endpoints
+  /profiles/{email}:
+    # read one specific profile
+    get:
+      operationId: "routes.profiles.read_one"
+      tags:
+        - "Profiles"
+      summary: "Get a profile"
+      parameters:
+        - $ref: "#/components/parameters/email"
+      responses:
+        "200":
+          description: "Profile found"
+    # update a specific profile
+    put:
+      operationId: "routes.profiles.update"
+      tags:
+        - "Profiles"
+      summary: "Update a profile"
+      parameters:
+        - $ref: "#/components/parameters/email"
+      requestBody:
+        description: "Updated profile"
+        required: true
+        content:
+          application/json:
+            schema:
+              x-body-name: "profile"
+              $ref: "#/components/schemas/Profile"
+      responses:
+        "200":
+          description: "Profile updated"
+    # delete a specific profile
+    delete:
+      operationId: "routes.profiles.delete"
+      tags:
+        - "Profiles"
+      summary: "Delete a profile"
+      parameters:
+        - $ref: "#/components/parameters/email"
+      responses:
+        "204":
+          description: "Profile deleted"
+
+  # favourites endpoints
+  /profiles/{email}/activities:
+    # read a user's favourite activities
+    get:
+      operationId: "routes.favourites.read_favourites"
+      tags:
+        - "Favourites"
+      summary: "Get a user's favourite activities"
+      parameters:
+        - $ref: "#/components/parameters/email"
+      responses:
+        "200":
+          description: "Successfully retrieved favourite activities"
+    # add an activity to user's favourites
+    post:
+      operationId: "routes.favourites.add_activity"
+      tags:
+        - "Favourites"
+      summary: "Add activity to favourites"
+      parameters:
+        - $ref: "#/components/parameters/email"
+      requestBody:
+        description: "Activity to add"
+        required: true
+        content:
+          application/json:
+            schema:
+              x-body-name: "activity"
+              $ref: "#/components/schemas/Activity"
+      responses:
+        "201":
+          description: "Activity added to favourites"
+    # remove an activity from user's favourites
+    delete:
+      operationId: "routes.favourites.remove_activity"
+      tags:
+        - "Favourites"
+      summary: "Remove an activity from favourites"
+      parameters:
+        - $ref: "#/components/parameters/email"
+      requestBody:
+        description: "Activity to delete"
+        required: true
+        content:
+          application/json:
+            schema:
+              x-body-name: "activity"
+              $ref: "#/components/schemas/Activity"
+      responses:
+        "204":
+          description: "Activity removed from favourites"
